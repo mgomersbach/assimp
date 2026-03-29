@@ -957,6 +957,85 @@ test "getMemoryRequirements returns plausible values" {
     try std.testing.expect(info.total >= info.meshes);
 }
 
+test "getExportFormatCount and getExportFormatDescription" {
+    const count = assimp.getExportFormatCount();
+    try std.testing.expect(count > 0);
+
+    if (assimp.getExportFormatDescription(0)) |desc| {
+        defer assimp.releaseExportFormatDescription(desc);
+        try std.testing.expect(desc.id != null);
+        try std.testing.expect(desc.description != null);
+        try std.testing.expect(desc.fileExtension != null);
+    }
+
+    try std.testing.expect(assimp.getExportFormatDescription(count) == null);
+}
+
+test "exportSceneToBlob produces valid data" {
+    const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.Triangulate);
+    defer assimp.releaseImport(scene);
+
+    const blob = assimp.exportSceneToBlob(scene, "obj", 0) orelse {
+        std.debug.print("exportSceneToBlob failed\n", .{});
+        return error.ExportFailed;
+    };
+    defer assimp.releaseExportBlob(blob);
+
+    try std.testing.expect(blob.size > 0);
+    try std.testing.expect(blob.data != null);
+}
+
+test "exportSceneToBlob roundtrip preserves mesh data" {
+    const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.Triangulate);
+    defer assimp.releaseImport(scene);
+
+    const original_faces = scene.getMeshes()[0].mNumFaces;
+
+    const blob = assimp.exportSceneToBlob(scene, "obj", 0) orelse return error.ExportFailed;
+    defer assimp.releaseExportBlob(blob);
+
+    const data: [*]const u8 = @ptrCast(blob.data);
+    const reimported = assimp.importFileFromMemory(
+        data[0..blob.size],
+        assimp.Process.Triangulate,
+        ".obj",
+    ) orelse return error.ImportFailed;
+    defer assimp.releaseImport(reimported);
+
+    try std.testing.expect(reimported.mNumMeshes > 0);
+    try std.testing.expectEqual(original_faces, reimported.getMeshes()[0].mNumFaces);
+    try std.testing.expect(reimported.getMeshes()[0].mNumVertices > 0);
+}
+
+test "copyScene and freeScene" {
+    const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.Triangulate);
+    defer assimp.releaseImport(scene);
+
+    const copy = assimp.copyScene(scene) orelse return error.CopyFailed;
+    defer assimp.freeScene(copy);
+
+    try std.testing.expectEqual(scene.mNumMeshes, copy.mNumMeshes);
+    try std.testing.expectEqual(scene.mNumMaterials, copy.mNumMaterials);
+}
+
+test "exportScene writes file to disk" {
+    const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.Triangulate);
+    defer assimp.releaseImport(scene);
+
+    const tmp_path = "/tmp/assimp_zig_test_export.obj";
+    const result = assimp.exportScene(scene, "obj", tmp_path, 0);
+    try std.testing.expectEqual(assimp.Return.success, result);
+
+    const reimported = assimp.importFile(tmp_path, assimp.Process.Triangulate) orelse
+        return error.ImportFailed;
+    defer assimp.releaseImport(reimported);
+
+    try std.testing.expect(reimported.mNumMeshes > 0);
+    try std.testing.expectEqual(scene.mNumMeshes, reimported.mNumMeshes);
+
+    std.fs.deleteFileAbsolute(tmp_path) catch {};
+}
+
 test "GenBoundingBoxes produces valid AABB" {
     const scene = try importModel(
         models_root ++ "STL/Spider_ascii.stl",

@@ -14,6 +14,7 @@ pub const c = @cImport({
     @cInclude("assimp/anim.h");
     @cInclude("assimp/postprocess.h");
     @cInclude("assimp/scene.h");
+    @cInclude("assimp/cexport.h");
 });
 
 pub const AABB = c.aiAABB;
@@ -26,6 +27,8 @@ pub const Color4D = c.aiColor4D;
 pub const File = c.aiFile;
 pub const FileIO = c.aiFileIO;
 pub const ImporterDesc = c.aiImporterDesc;
+pub const ExportDataBlob = c.aiExportDataBlob;
+pub const ExportFormatDesc = c.aiExportFormatDesc;
 pub const Light = c.aiLight;
 pub const LogStream = c.aiLogStream;
 pub const Material = c.aiMaterial;
@@ -657,7 +660,6 @@ pub const Face = extern struct {
     }
 };
 
-
 pub fn boneWeights(bone: *const Bone) []const VertexWeight {
     if (bone.mNumWeights == 0) return &[_]VertexWeight{};
     const ptr: [*]const VertexWeight = @ptrCast(bone.mWeights);
@@ -757,6 +759,44 @@ pub fn releaseImport(scene: *const Scene) void {
 
 pub fn getErrorString() [*:0]const u8 {
     return c.aiGetErrorString();
+}
+
+pub fn exportScene(scene: *const Scene, format_id: [*:0]const u8, path: [*:0]const u8, preprocessing: u32) Return {
+    return @enumFromInt(c.aiExportScene(@ptrCast(@constCast(scene)), format_id, path, preprocessing));
+}
+
+pub fn exportSceneEx(scene: *const Scene, format_id: [*:0]const u8, path: [*:0]const u8, file_io: ?*FileIO, preprocessing: u32) Return {
+    return @enumFromInt(c.aiExportSceneEx(@ptrCast(@constCast(scene)), format_id, path, file_io, preprocessing));
+}
+
+pub fn exportSceneToBlob(scene: *const Scene, format_id: [*:0]const u8, preprocessing: u32) ?*const ExportDataBlob {
+    return c.aiExportSceneToBlob(@ptrCast(@constCast(scene)), format_id, preprocessing);
+}
+
+pub fn releaseExportBlob(blob: *const ExportDataBlob) void {
+    c.aiReleaseExportBlob(blob);
+}
+
+pub fn getExportFormatCount() usize {
+    return c.aiGetExportFormatCount();
+}
+
+pub fn getExportFormatDescription(index: usize) ?*const ExportFormatDesc {
+    return c.aiGetExportFormatDescription(index);
+}
+
+pub fn releaseExportFormatDescription(desc: *const ExportFormatDesc) void {
+    c.aiReleaseExportFormatDescription(desc);
+}
+
+pub fn copyScene(scene: *const Scene) ?*Scene {
+    var out: ?*Scene = null;
+    c.aiCopyScene(@ptrCast(@constCast(scene)), @ptrCast(&out));
+    return out;
+}
+
+pub fn freeScene(scene: *const Scene) void {
+    c.aiFreeScene(@ptrCast(@constCast(scene)));
 }
 
 pub fn createPropertyStore() ?*PropertyStore {
