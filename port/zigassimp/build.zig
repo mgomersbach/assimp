@@ -17,13 +17,18 @@ pub fn build(b: *std.Build) void {
     assimp_module.addIncludePath(b.path("../../include"));
     assimp_module.addConfigHeader(config_h);
 
-    const lib_unit_tests = b.addTest(.{
-        .name = "assimp-tests",
-        .root_module = assimp_module,
+    const verify_tests = b.addTest(.{
+        .name = "verify",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("test/verify.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
     });
-    lib_unit_tests.linkLibC();
-    lib_unit_tests.linkSystemLibrary("assimp");
-    const run_lib_unit_tests = b.addRunArtifact(lib_unit_tests);
-    const test_step = b.step("test", "Run unit tests");
-    test_step.dependOn(&run_lib_unit_tests.step);
+    verify_tests.root_module.addImport("assimp", assimp_module);
+    verify_tests.linkLibC();
+    verify_tests.linkSystemLibrary("assimp");
+    const run_verify_tests = b.addRunArtifact(verify_tests);
+    const verify_step = b.step("verify", "Run integration tests against test models (requires assimp source tree)");
+    verify_step.dependOn(&run_verify_tests.step);
 }
