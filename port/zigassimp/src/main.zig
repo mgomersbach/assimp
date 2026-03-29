@@ -656,3 +656,363 @@ pub const Face = extern struct {
         return self.mIndices.?[0..self.mNumIndices];
     }
 };
+
+
+pub fn boneWeights(bone: *const Bone) []const VertexWeight {
+    if (bone.mNumWeights == 0) return &[_]VertexWeight{};
+    const ptr: [*]const VertexWeight = @ptrCast(bone.mWeights);
+    return ptr[0..bone.mNumWeights];
+}
+
+pub fn boneName(bone: *const Bone) []const u8 {
+    return stringSlice(&bone.mName);
+}
+
+pub fn animationChannels(anim: *const Animation) []const *const NodeAnim {
+    if (anim.mNumChannels == 0) return &[_]*const NodeAnim{};
+    const ptr: [*]const *const NodeAnim = @ptrCast(anim.mChannels);
+    return ptr[0..anim.mNumChannels];
+}
+
+pub fn animationMeshChannels(anim: *const Animation) []const *const MeshAnim {
+    if (anim.mNumMeshChannels == 0) return &[_]*const MeshAnim{};
+    const ptr: [*]const *const MeshAnim = @ptrCast(anim.mMeshChannels);
+    return ptr[0..anim.mNumMeshChannels];
+}
+
+pub fn animationMorphChannels(anim: *const Animation) []const *const MeshMorphAnim {
+    if (anim.mNumMorphMeshChannels == 0) return &[_]*const MeshMorphAnim{};
+    const ptr: [*]const *const MeshMorphAnim = @ptrCast(anim.mMorphMeshChannels);
+    return ptr[0..anim.mNumMorphMeshChannels];
+}
+
+pub fn animationName(anim: *const Animation) []const u8 {
+    return stringSlice(&anim.mName);
+}
+
+pub fn nodeAnimPositionKeys(na: *const NodeAnim) []const VectorKey {
+    if (na.mNumPositionKeys == 0) return &[_]VectorKey{};
+    const ptr: [*]const VectorKey = @ptrCast(na.mPositionKeys);
+    return ptr[0..na.mNumPositionKeys];
+}
+
+pub fn nodeAnimRotationKeys(na: *const NodeAnim) []const QuatKey {
+    if (na.mNumRotationKeys == 0) return &[_]QuatKey{};
+    const ptr: [*]const QuatKey = @ptrCast(na.mRotationKeys);
+    return ptr[0..na.mNumRotationKeys];
+}
+
+pub fn nodeAnimScalingKeys(na: *const NodeAnim) []const VectorKey {
+    if (na.mNumScalingKeys == 0) return &[_]VectorKey{};
+    const ptr: [*]const VectorKey = @ptrCast(na.mScalingKeys);
+    return ptr[0..na.mNumScalingKeys];
+}
+
+pub fn cameraName(cam: *const Camera) []const u8 {
+    return stringSlice(&cam.mName);
+}
+
+pub fn lightName(light: *const Light) []const u8 {
+    return stringSlice(&light.mName);
+}
+
+pub fn importFile(path: [*:0]const u8, flags: u32) ?*const Scene {
+    return @ptrCast(c.aiImportFile(path, flags));
+}
+
+pub fn importFileEx(path: [*:0]const u8, flags: u32, file_io: ?*FileIO) ?*const Scene {
+    return @ptrCast(c.aiImportFileEx(path, flags, file_io));
+}
+
+pub fn importFileExWithProperties(path: [*:0]const u8, flags: u32, file_io: ?*FileIO, props: ?*const PropertyStore) ?*const Scene {
+    return @ptrCast(c.aiImportFileExWithProperties(path, flags, file_io, props));
+}
+
+pub fn importFileFromMemory(buffer: []const u8, flags: u32, hint: ?[*:0]const u8) ?*const Scene {
+    return @ptrCast(c.aiImportFileFromMemory(
+        buffer.ptr,
+        @intCast(buffer.len),
+        flags,
+        hint,
+    ));
+}
+
+pub fn importFileFromMemoryWithProperties(buffer: []const u8, flags: u32, hint: ?[*:0]const u8, props: ?*const PropertyStore) ?*const Scene {
+    return @ptrCast(c.aiImportFileFromMemoryWithProperties(
+        buffer.ptr,
+        @intCast(buffer.len),
+        flags,
+        hint,
+        props,
+    ));
+}
+
+pub fn applyPostProcessing(scene: *const Scene, flags: u32) ?*const Scene {
+    return @ptrCast(c.aiApplyPostProcessing(@ptrCast(@constCast(scene)), flags));
+}
+
+pub fn releaseImport(scene: *const Scene) void {
+    c.aiReleaseImport(@ptrCast(@constCast(scene)));
+}
+
+pub fn getErrorString() [*:0]const u8 {
+    return c.aiGetErrorString();
+}
+
+pub fn createPropertyStore() ?*PropertyStore {
+    return c.aiCreatePropertyStore();
+}
+
+pub fn releasePropertyStore(store: *PropertyStore) void {
+    c.aiReleasePropertyStore(store);
+}
+
+pub fn setImportPropertyInteger(store: *PropertyStore, name: [*:0]const u8, value: c_int) void {
+    c.aiSetImportPropertyInteger(store, name, value);
+}
+
+pub fn setImportPropertyFloat(store: *PropertyStore, name: [*:0]const u8, value: f32) void {
+    c.aiSetImportPropertyFloat(store, name, value);
+}
+
+pub fn setImportPropertyString(store: *PropertyStore, name: [*:0]const u8, value: *const String) void {
+    c.aiSetImportPropertyString(store, name, value);
+}
+
+pub fn setImportPropertyMatrix(store: *PropertyStore, name: [*:0]const u8, value: *const Matrix4x4) void {
+    c.aiSetImportPropertyMatrix(store, name, value);
+}
+
+pub fn isExtensionSupported(ext: [*:0]const u8) bool {
+    return c.aiIsExtensionSupported(ext) != 0;
+}
+
+pub fn getExtensionList(out: *String) void {
+    c.aiGetExtensionList(out);
+}
+
+pub fn getImportFormatCount() usize {
+    return c.aiGetImportFormatCount();
+}
+
+pub fn getImportFormatDescription(index: usize) ?*const ImporterDesc {
+    return c.aiGetImportFormatDescription(index);
+}
+
+pub fn getImporterDesc(ext: [*:0]const u8) ?*const ImporterDesc {
+    return c.aiGetImporterDesc(ext);
+}
+
+pub fn getMemoryRequirements(scene: *const Scene, info: *MemoryInfo) void {
+    c.aiGetMemoryRequirements(@ptrCast(@constCast(scene)), info);
+}
+
+pub fn getEmbeddedTexture(scene: *const Scene, filename: [*:0]const u8) ?*const Texture {
+    return c.aiGetEmbeddedTexture(@ptrCast(@constCast(scene)), filename);
+}
+
+pub fn getPredefinedLogStream(stream_type: DefaultLogStream, file_path: ?[*:0]const u8) LogStream {
+    return c.aiGetPredefinedLogStream(@intFromEnum(stream_type), file_path);
+}
+
+pub fn attachLogStream(stream: *const LogStream) void {
+    c.aiAttachLogStream(stream);
+}
+
+pub fn detachLogStream(stream: *const LogStream) Return {
+    return @enumFromInt(c.aiDetachLogStream(stream));
+}
+
+pub fn detachAllLogStreams() void {
+    c.aiDetachAllLogStreams();
+}
+
+pub fn enableVerboseLogging(enable: bool) void {
+    c.aiEnableVerboseLogging(if (enable) 1 else 0);
+}
+
+pub fn getMaterialProperty(mat: *const Material, key: MatKey) ?*const MaterialProperty {
+    var prop: ?*const MaterialProperty = null;
+    const ret = c.aiGetMaterialProperty(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        @ptrCast(&prop),
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return prop;
+}
+
+pub fn getMaterialFloatArray(mat: *const Material, key: MatKey, out: []f32) ?[]f32 {
+    var count: c_uint = @intCast(out.len);
+    const ret = c.aiGetMaterialFloatArray(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        out.ptr,
+        &count,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return out[0..count];
+}
+
+pub fn getMaterialFloat(mat: *const Material, key: MatKey) ?f32 {
+    var val: f32 = 0;
+    var count: c_uint = 1;
+    const ret = c.aiGetMaterialFloatArray(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        &val,
+        &count,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return val;
+}
+
+pub fn getMaterialIntegerArray(mat: *const Material, key: MatKey, out: []c_int) ?[]c_int {
+    var count: c_uint = @intCast(out.len);
+    const ret = c.aiGetMaterialIntegerArray(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        out.ptr,
+        &count,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return out[0..count];
+}
+
+pub fn getMaterialInteger(mat: *const Material, key: MatKey) ?c_int {
+    var val: c_int = 0;
+    var count: c_uint = 1;
+    const ret = c.aiGetMaterialIntegerArray(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        &val,
+        &count,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return val;
+}
+
+pub fn getMaterialColor(mat: *const Material, key: MatKey) ?Color4D {
+    var color: Color4D = undefined;
+    const ret = c.aiGetMaterialColor(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        @ptrCast(&color),
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return color;
+}
+
+pub fn getMaterialString(mat: *const Material, key: MatKey) ?String {
+    var str: String = undefined;
+    const ret = c.aiGetMaterialString(
+        @ptrCast(mat),
+        key.key,
+        key.tex_type,
+        key.tex_index,
+        &str,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    return str;
+}
+
+pub fn getMaterialTextureCount(mat: *const Material, tex_type: TextureType) u32 {
+    return c.aiGetMaterialTextureCount(@ptrCast(mat), @intFromEnum(tex_type));
+}
+
+pub const TextureInfo = struct {
+    path: String = std.mem.zeroes(String),
+    mapping: TextureMapping = .uv,
+    uvindex: c_uint = 0,
+    blend: f32 = 1.0,
+    op: TextureOp = .multiply,
+    map_mode: [2]TextureMapMode = .{ .wrap, .wrap },
+    flags: c_uint = 0,
+};
+
+pub fn getMaterialTexture(mat: *const Material, tex_type: TextureType, index: c_uint) ?TextureInfo {
+    var info = TextureInfo{};
+    var mapping: c_uint = 0;
+    var map_mode_raw: [2]c_uint = .{ 0, 0 };
+    const ret = c.aiGetMaterialTexture(
+        @ptrCast(mat),
+        @intFromEnum(tex_type),
+        index,
+        &info.path,
+        @ptrCast(&mapping),
+        &info.uvindex,
+        &info.blend,
+        @ptrCast(&info.op),
+        @ptrCast(&map_mode_raw[0]),
+        &info.flags,
+    );
+    if (ret != c.aiReturn_SUCCESS) return null;
+    info.mapping = @enumFromInt(mapping);
+    info.map_mode[0] = @enumFromInt(map_mode_raw[0]);
+    info.map_mode[1] = @enumFromInt(map_mode_raw[1]);
+    return info;
+}
+
+pub fn textureTypeToString(tex_type: TextureType) [*:0]const u8 {
+    return c.aiTextureTypeToString(@intFromEnum(tex_type));
+}
+
+pub const math = struct {
+    pub fn decomposeMatrix(mat: *const Matrix4x4) struct { scaling: Vector3D, rotation: Quaternion, position: Vector3D } {
+        var scaling: Vector3D = undefined;
+        var rotation: Quaternion = undefined;
+        var position: Vector3D = undefined;
+        c.aiDecomposeMatrix(mat, &scaling, &rotation, &position);
+        return .{ .scaling = scaling, .rotation = rotation, .position = position };
+    }
+
+    pub fn quaternionFromMatrix(mat: *const Matrix3x3) Quaternion {
+        var quat: Quaternion = undefined;
+        c.aiCreateQuaternionFromMatrix(&quat, mat);
+        return quat;
+    }
+
+    pub fn transposeMatrix4(mat: *Matrix4x4) void {
+        c.aiTransposeMatrix4(mat);
+    }
+
+    pub fn transposeMatrix3(mat: *Matrix3x3) void {
+        c.aiTransposeMatrix3(mat);
+    }
+
+    pub fn transformVecByMatrix3(vec: *Vector3D, mat: *const Matrix3x3) void {
+        c.aiTransformVecByMatrix3(vec, mat);
+    }
+
+    pub fn transformVecByMatrix4(vec: *Vector3D, mat: *const Matrix4x4) void {
+        c.aiTransformVecByMatrix4(vec, mat);
+    }
+
+    pub fn multiplyMatrix4(dst: *Matrix4x4, src: *const Matrix4x4) void {
+        c.aiMultiplyMatrix4(dst, src);
+    }
+
+    pub fn multiplyMatrix3(dst: *Matrix3x3, src: *const Matrix3x3) void {
+        c.aiMultiplyMatrix3(dst, src);
+    }
+
+    pub fn identityMatrix3(mat: *Matrix3x3) void {
+        c.aiIdentityMatrix3(mat);
+    }
+
+    pub fn identityMatrix4(mat: *Matrix4x4) void {
+        c.aiIdentityMatrix4(mat);
+    }
+};
