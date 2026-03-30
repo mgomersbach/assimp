@@ -136,7 +136,7 @@ pub fn main() !void {
 
         if (ai_mesh.mMaterialIndex < materials.len) {
             const mat = materials[ai_mesh.mMaterialIndex];
-            if (assimp.getMaterialColor(mat, assimp.matkey.color_diffuse)) |color| {
+            if (mat.getColor(assimp.matkey.color_diffuse)) |color| {
                 models[i].materials[0].maps[rl.MATERIAL_MAP_DIFFUSE].color = rl.Color{
                     .r = floatToByte(color.r),
                     .g = floatToByte(color.g),
@@ -264,7 +264,7 @@ fn buildBoneMap(allocator: Allocator, scene: *const assimp.Scene, map: *BoneMap)
 
     for (scene.getMeshes()) |ai_mesh| {
         for (ai_mesh.getBones()) |bone| {
-            const name = assimp.boneName(bone);
+            const name = bone.getName();
             if (name.len > 0 and !map.contains(name)) {
                 try map.put(allocator, name, idx);
                 idx +|= 1;
@@ -273,8 +273,8 @@ fn buildBoneMap(allocator: Allocator, scene: *const assimp.Scene, map: *BoneMap)
     }
 
     for (scene.getAnimations()) |anim| {
-        for (assimp.animationChannels(anim)) |ch| {
-            const name = assimp.stringSlice(&ch.mNodeName);
+        for (anim.getChannels()) |ch| {
+            const name = ch.mNodeName.slice();
             if (name.len > 0 and !map.contains(name)) {
                 try map.put(allocator, name, idx);
                 idx +|= 1;
@@ -396,7 +396,7 @@ fn convertAnimation(
     anim.boneCount = @intCast(bone_count);
     anim.frameCount = @intCast(frame_count);
 
-    const anim_name = assimp.animationName(ai_anim);
+    const anim_name = ai_anim.getName();
     const name_len = @min(anim_name.len, 31);
     @memcpy(anim.name[0..name_len], anim_name[0..name_len]);
 
@@ -407,18 +407,19 @@ fn convertAnimation(
     const frame_poses: [*][*]rl.Transform = @ptrCast(anim.framePoses);
     for (0..frame_count) |f| {
         frame_poses[f] = @ptrCast(@alignCast(rl.MemAlloc(@intCast(bone_count * @sizeOf(rl.Transform)))));
+
         if (scene.mRootNode) |root| {
             setNodeBindPose(root, bone_map, frame_poses[f][0..bone_count]);
         }
     }
 
-    for (assimp.animationChannels(ai_anim)) |ch| {
-        const name = assimp.stringSlice(&ch.mNodeName);
+    for (ai_anim.getChannels()) |ch| {
+        const name = ch.mNodeName.slice();
         const bone_idx = bone_map.get(name) orelse continue;
 
-        const pos_keys = assimp.nodeAnimPositionKeys(ch);
-        const rot_keys = assimp.nodeAnimRotationKeys(ch);
-        const scale_keys = assimp.nodeAnimScalingKeys(ch);
+        const pos_keys = ch.getPositionKeys();
+        const rot_keys = ch.getRotationKeys();
+        const scale_keys = ch.getScalingKeys();
 
         for (0..frame_count) |f| {
             const tick = @as(f64, @floatFromInt(f)) * tps / 30.0;
@@ -583,10 +584,10 @@ fn assimpToRaylib(ai_mesh: *const assimp.Mesh, bone_map: *const BoneMap) rl.Mesh
         @memset(weights[0 .. vc * 4], 0);
 
         for (bones) |bone| {
-            const bone_name = assimp.boneName(bone);
+            const bone_name = bone.getName();
             const bone_idx = bone_map.get(bone_name) orelse continue;
 
-            for (assimp.boneWeights(bone)) |w| {
+            for (bone.getWeights()) |w| {
                 const vid = w.mVertexId;
                 for (0..4) |slot| {
                     if (weights[vid * 4 + slot] == 0) {
@@ -615,8 +616,8 @@ fn loadMaterialTexture(
     scene: *const assimp.Scene,
     model_dir: []const u8,
 ) ?rl.Texture2D {
-    const tex_info = assimp.getMaterialTexture(mat, tex_type, 0) orelse return null;
-    const path = assimp.stringSlice(&tex_info.path);
+    const tex_info = mat.getTexture(tex_type, 0) orelse return null;
+    const path = tex_info.path.slice();
     if (path.len == 0) return null;
 
     if (path[0] == '*') {

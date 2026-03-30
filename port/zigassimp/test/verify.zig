@@ -171,6 +171,7 @@ test "applyPostProcessing adds normals to existing scene" {
 
     for (updated.?.getMeshes()) |mesh| {
         try std.testing.expect(mesh.mNormals != null);
+
         try std.testing.expect(mesh.mAABB.mMin.x <= mesh.mAABB.mMax.x);
     }
 }
@@ -232,6 +233,7 @@ test "node mesh indices reference valid meshes" {
 test "Scene.getName returns valid string" {
     const scene = try importModel(models_root ++ "FBX/box.fbx", assimp.Process.Triangulate);
     defer assimp.releaseImport(scene);
+
     _ = scene.getName();
 }
 
@@ -243,6 +245,7 @@ test "Scene.hasFlag correctly checks flags" {
     defer assimp.releaseImport(scene);
 
     try std.testing.expect(!scene.hasFlag(assimp.SceneFlags.incomplete));
+
     try std.testing.expect(!scene.hasFlag(assimp.SceneFlags.terrain));
 }
 
@@ -320,8 +323,10 @@ test "mesh getTangents and getBitangents via helpers" {
                 try std.testing.expect(false);
                 continue;
             };
+
             try std.testing.expectEqual(mesh.mNumVertices, @as(u32, @intCast(tangents.len)));
             try std.testing.expectEqual(mesh.mNumVertices, @as(u32, @intCast(bitangents.len)));
+
             for (tangents) |t| {
                 const len = @sqrt(t.x * t.x + t.y * t.y + t.z * t.z);
                 try std.testing.expect(len > 0.5 and len < 1.5);
@@ -340,11 +345,13 @@ test "mesh getTextureCoords returns correct slice for channel 0" {
     for (scene.getMeshes()) |mesh| {
         if (mesh.getTextureCoords(0)) |uvs| {
             try std.testing.expectEqual(mesh.mNumVertices, @as(u32, @intCast(uvs.len)));
+
             for (uvs) |uv| {
                 try std.testing.expect(std.math.isFinite(uv.x));
                 try std.testing.expect(std.math.isFinite(uv.y));
             }
         }
+
         try std.testing.expect(mesh.getTextureCoords(7) == null);
     }
 }
@@ -367,6 +374,7 @@ test "mesh hasPrimitiveType" {
 
     for (scene.getMeshes()) |mesh| {
         try std.testing.expect(mesh.hasPrimitiveType(assimp.PrimitiveType.triangle));
+
         try std.testing.expect(!mesh.hasPrimitiveType(assimp.PrimitiveType.point));
     }
 }
@@ -377,6 +385,7 @@ test "mesh getName returns valid string" {
 
     for (scene.getMeshes()) |mesh| {
         const name = mesh.getName();
+
         try std.testing.expect(name.len > 0);
     }
 }
@@ -390,13 +399,14 @@ test "bone weights have valid vertex IDs and weights" {
 
     for (scene.getMeshes()) |mesh| {
         for (mesh.getBones()) |bone| {
-            const name = assimp.boneName(bone);
+            const name = bone.getName();
             try std.testing.expect(name.len > 0);
 
-            const weights = assimp.boneWeights(bone);
+            const weights = bone.getWeights();
             try std.testing.expect(weights.len > 0);
             for (weights) |w| {
                 try std.testing.expect(w.mVertexId < mesh.mNumVertices);
+
                 try std.testing.expect(w.mWeight >= 0.0 and w.mWeight <= 1.0 + 0.001);
             }
         }
@@ -415,16 +425,17 @@ test "animation has valid duration and channels" {
     try std.testing.expectEqual(scene.mNumAnimations, @as(u32, @intCast(anims.len)));
 
     const anim = anims[0];
-    const anim_name = assimp.animationName(anim);
+
+    const anim_name = anim.getName();
     try std.testing.expect(anim_name.len > 0);
 
     try std.testing.expect(anim.mDuration > 0);
 
-    const channels = assimp.animationChannels(anim);
+    const channels = anim.getChannels();
     try std.testing.expect(channels.len > 0);
 
-    _ = assimp.animationMeshChannels(anim);
-    _ = assimp.animationMorphChannels(anim);
+    _ = anim.getMeshChannels();
+    _ = anim.getMorphChannels();
 }
 
 test "animation keyframes have monotonically increasing times" {
@@ -434,23 +445,23 @@ test "animation keyframes have monotonically increasing times" {
     );
     defer assimp.releaseImport(scene);
 
-    const channels = assimp.animationChannels(scene.getAnimations()[0]);
+    const channels = scene.getAnimations()[0].getChannels();
     for (channels) |ch| {
-        const pos_keys = assimp.nodeAnimPositionKeys(ch);
+        const pos_keys = ch.getPositionKeys();
         if (pos_keys.len > 1) {
             for (1..pos_keys.len) |i| {
                 try std.testing.expect(pos_keys[i].mTime >= pos_keys[i - 1].mTime);
             }
         }
 
-        const rot_keys = assimp.nodeAnimRotationKeys(ch);
+        const rot_keys = ch.getRotationKeys();
         if (rot_keys.len > 1) {
             for (1..rot_keys.len) |i| {
                 try std.testing.expect(rot_keys[i].mTime >= rot_keys[i - 1].mTime);
             }
         }
 
-        const scale_keys = assimp.nodeAnimScalingKeys(ch);
+        const scale_keys = ch.getScalingKeys();
         if (scale_keys.len > 1) {
             for (1..scale_keys.len) |i| {
                 try std.testing.expect(scale_keys[i].mTime >= scale_keys[i - 1].mTime);
@@ -471,10 +482,11 @@ test "3DS model with camera exposes camera data" {
     try std.testing.expectEqual(scene.mNumCameras, @as(u32, @intCast(cameras.len)));
 
     const cam = cameras[0];
-    const cam_name = assimp.cameraName(cam);
+    const cam_name = cam.getName();
     try std.testing.expect(cam_name.len > 0);
 
     try std.testing.expect(cam.mHorizontalFOV > 0);
+
     try std.testing.expect(cam.mClipPlaneNear < cam.mClipPlaneFar);
 }
 
@@ -499,8 +511,8 @@ test "getMaterialString returns valid material names" {
     try std.testing.expectEqual(scene.mNumMaterials, @as(u32, @intCast(materials.len)));
 
     for (materials) |mat| {
-        if (assimp.getMaterialString(mat, assimp.matkey.name)) |name_str| {
-            const name = assimp.stringSlice(&name_str);
+        if (mat.getString(assimp.matkey.name)) |name_str| {
+            const name = name_str.slice();
             try std.testing.expect(name.len > 0);
         }
     }
@@ -511,11 +523,12 @@ test "getMaterialColor returns finite color components" {
     defer assimp.releaseImport(scene);
 
     for (scene.getMaterials()) |mat| {
-        if (assimp.getMaterialColor(mat, assimp.matkey.color_diffuse)) |color| {
+        if (mat.getColor(assimp.matkey.color_diffuse)) |color| {
             try std.testing.expect(std.math.isFinite(color.r));
             try std.testing.expect(std.math.isFinite(color.g));
             try std.testing.expect(std.math.isFinite(color.b));
             try std.testing.expect(std.math.isFinite(color.a));
+
             try std.testing.expect(color.r >= 0.0 and color.r <= 1.001);
             try std.testing.expect(color.g >= 0.0 and color.g <= 1.001);
             try std.testing.expect(color.b >= 0.0 and color.b <= 1.001);
@@ -528,7 +541,7 @@ test "getMaterialFloat returns valid opacity" {
     defer assimp.releaseImport(scene);
 
     for (scene.getMaterials()) |mat| {
-        if (assimp.getMaterialFloat(mat, assimp.matkey.opacity)) |opacity| {
+        if (mat.getFloat(assimp.matkey.opacity)) |opacity| {
             try std.testing.expect(std.math.isFinite(opacity));
             try std.testing.expect(opacity >= 0.0 and opacity <= 1.001);
         }
@@ -540,7 +553,7 @@ test "getMaterialInteger returns valid shading model" {
     defer assimp.releaseImport(scene);
 
     for (scene.getMaterials()) |mat| {
-        if (assimp.getMaterialInteger(mat, assimp.matkey.shading_model)) |shading| {
+        if (mat.getInteger(assimp.matkey.shading_model)) |shading| {
             try std.testing.expect(shading >= 0 and shading <= 11);
         }
     }
@@ -552,7 +565,7 @@ test "getMaterialFloatArray returns shininess" {
 
     for (scene.getMaterials()) |mat| {
         var buf: [4]f32 = undefined;
-        if (assimp.getMaterialFloatArray(mat, assimp.matkey.shininess, &buf)) |result| {
+        if (mat.getFloatArray(assimp.matkey.shininess, &buf)) |result| {
             try std.testing.expect(result.len >= 1);
             try std.testing.expect(std.math.isFinite(result[0]));
         }
@@ -564,7 +577,7 @@ test "getMaterialProperty returns raw property data" {
     defer assimp.releaseImport(scene);
 
     for (scene.getMaterials()) |mat| {
-        if (assimp.getMaterialProperty(mat, assimp.matkey.name)) |prop| {
+        if (mat.getProperty(assimp.matkey.name)) |prop| {
             try std.testing.expect(prop.mDataLength > 0);
         }
     }
@@ -579,18 +592,18 @@ test "getMaterialTextureCount and getMaterialTexture" {
 
     var found_texture = false;
     for (scene.getMaterials()) |mat| {
-        const count = assimp.getMaterialTextureCount(mat, .diffuse);
+        const count = mat.getTextureCount(.diffuse);
         if (count > 0) {
-            const tex_info = assimp.getMaterialTexture(mat, .diffuse, 0) orelse continue;
-            const path = assimp.stringSlice(&tex_info.path);
+            const tex_info = mat.getTexture(.diffuse, 0) orelse continue;
+            const path = tex_info.path.slice();
             try std.testing.expect(path.len > 0);
             found_texture = true;
         }
 
-        const pbr_count = assimp.getMaterialTextureCount(mat, .base_color);
+        const pbr_count = mat.getTextureCount(.base_color);
         if (pbr_count > 0) {
-            if (assimp.getMaterialTexture(mat, .base_color, 0)) |tex_info| {
-                try std.testing.expect(assimp.stringSlice(&tex_info.path).len > 0);
+            if (mat.getTexture(.base_color, 0)) |tex_info| {
+                try std.testing.expect(tex_info.path.slice().len > 0);
                 found_texture = true;
             }
         }
@@ -655,18 +668,22 @@ test "process presets produce valid output" {
             }
         }
     }
+
     {
         const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.TargetRealtimeQuality);
         defer assimp.releaseImport(scene);
         try std.testing.expect(scene.mNumMeshes > 0);
+
         for (scene.getMeshes()) |mesh| {
             try std.testing.expect(mesh.getNormals() != null);
         }
     }
+
     {
         const scene = try importModel(models_root ++ "OBJ/box.obj", assimp.Process.TargetRealtimeMaxQuality);
         defer assimp.releaseImport(scene);
         try std.testing.expect(scene.mNumMeshes > 0);
+
         try std.testing.expect(!scene.hasFlag(assimp.SceneFlags.incomplete));
     }
 }
@@ -712,6 +729,7 @@ test "glTF2 embedded textures accessible via getTextures" {
     try std.testing.expect(textures.len > 0);
 
     const tex = textures[0];
+
     try std.testing.expect(tex.mWidth > 0);
 }
 
@@ -745,14 +763,15 @@ test "getExtensionList returns non-empty list" {
     var ext_list: assimp.String = std.mem.zeroes(assimp.String);
     assimp.getExtensionList(&ext_list);
     try std.testing.expect(ext_list.length > 0);
-    const list = assimp.stringSlice(&ext_list);
+    const list = ext_list.slice();
+
     try std.testing.expect(std.mem.indexOf(u8, list, ".obj") != null);
     try std.testing.expect(std.mem.indexOf(u8, list, ".fbx") != null);
 }
 
 test "getImportFormatCount and getImportFormatDescription" {
     const count = assimp.getImportFormatCount();
-    try std.testing.expect(count > 10); // 1, 2, many :P
+    try std.testing.expect(count > 10);
 
     if (assimp.getImportFormatDescription(0)) |desc| {
         try std.testing.expect(desc.mName != null);
@@ -810,18 +829,22 @@ test "version functions return consistent values" {
     const revision = assimp.version.getRevision();
 
     try std.testing.expect(major >= 5);
+
     try std.testing.expect(minor <= 99);
     try std.testing.expect(patch <= 99);
     _ = revision;
 
     const branch = std.mem.span(assimp.version.getBranchName());
+
     _ = branch;
 
     const flags = assimp.version.getCompileFlags();
+
     _ = flags;
 
     const legal = std.mem.span(assimp.version.getLegalString());
     try std.testing.expect(legal.len > 0);
+
     try std.testing.expect(std.mem.indexOf(u8, legal, "assimp") != null or
         std.mem.indexOf(u8, legal, "Open Asset Import") != null);
 }
@@ -829,6 +852,7 @@ test "version functions return consistent values" {
 test "identity matrices" {
     var mat4: assimp.Matrix4x4 = undefined;
     assimp.math.identityMatrix4(&mat4);
+
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), mat4.a1, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), mat4.a2, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), mat4.a3, 0.001);
@@ -856,6 +880,7 @@ test "decomposeMatrix on identity yields unit scale, zero position" {
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), result.position.x, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), result.position.y, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), result.position.z, 0.001);
+
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), result.rotation.w, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), result.rotation.x, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.0), result.rotation.y, 0.001);
@@ -869,6 +894,7 @@ test "transposeMatrix4 on non-identity matrix" {
     mat4.b1 = 3.0;
 
     assimp.math.transposeMatrix4(&mat4);
+
     try std.testing.expectApproxEqAbs(@as(f32, 3.0), mat4.a2, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 2.0), mat4.b1, 0.001);
 }
@@ -954,6 +980,7 @@ test "getMemoryRequirements returns plausible values" {
     try std.testing.expect(info.meshes > 0);
     try std.testing.expect(info.materials > 0);
     try std.testing.expect(info.nodes > 0);
+
     try std.testing.expect(info.total >= info.meshes);
 }
 
@@ -1003,6 +1030,7 @@ test "exportSceneToBlob roundtrip preserves mesh data" {
     defer assimp.releaseImport(reimported);
 
     try std.testing.expect(reimported.mNumMeshes > 0);
+
     try std.testing.expectEqual(original_faces, reimported.getMeshes()[0].mNumFaces);
     try std.testing.expect(reimported.getMeshes()[0].mNumVertices > 0);
 }
