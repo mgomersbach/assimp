@@ -1,0 +1,11 @@
+.{
+    .name = .assimp,
+    .minimum_zig_version = "0.15.1",
+    .version = "0.1.0",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+    .fingerprint = 0x72c27c4831a34830,
+}
